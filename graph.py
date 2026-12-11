@@ -165,18 +165,18 @@ def write_draft(state: BlogState) -> dict:
 
      prompt = ChatPromptTemplate.from_template(
         """Write an engaging, deeply informative, publication-ready Markdown blog post.
-Title: {title}
-Target Keywords: {keywords}
-Outline: {outline}
-{feedback}
+    Title: {title}
+    Target Keywords: {keywords}
+    Outline: {outline}
+    {feedback}
 
-Source Material:
-{context}
+    Source Material:
+    {context}
 
-STRICT GROUNDING RULE: Rely ONLY on facts, figures, and claims present in the Source Material above. Do NOT invent or speculate on view counts, release dates, streaming stats, or external citations. If the source material is brief, focus on conceptual analysis, thematic breakdown, and actionable takeaways rather than fabricated statistics.
-    
+    STRICT GROUNDING RULE: Rely ONLY on facts, figures, and claims present in the Source Material above. Do NOT invent or speculate on view counts, release dates, streaming stats, or external citations. If the source material is brief, focus on conceptual analysis, thematic breakdown, and actionable takeaways rather than fabricated statistics.
+        
 
-Use clear headings, bullet points, bold emphasis, and a strong conclusion."""
+    Use clear headings, bullet points, bold emphasis, and a strong conclusion."""
     )
     response = (prompt | llm).invoke({
         "title": plan["catchy_title"],
