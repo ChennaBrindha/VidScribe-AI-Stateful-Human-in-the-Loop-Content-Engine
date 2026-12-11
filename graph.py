@@ -163,7 +163,7 @@ def write_draft(state: BlogState) -> dict:
     if state.get("human_feedback"):
         feedback_section += f"\nHuman Reviewer Notes to Incorporate:\n{state['human_feedback']}\n"
 
-    prompt = ChatPromptTemplate.from_template(
+     prompt = ChatPromptTemplate.from_template(
         """Write an engaging, deeply informative, publication-ready Markdown blog post.
 Title: {title}
 Target Keywords: {keywords}
@@ -172,6 +172,9 @@ Outline: {outline}
 
 Source Material:
 {context}
+
+STRICT GROUNDING RULE: Rely ONLY on facts, figures, and claims present in the Source Material above. Do NOT invent or speculate on view counts, release dates, streaming stats, or external citations. If the source material is brief, focus on conceptual analysis, thematic breakdown, and actionable takeaways rather than fabricated statistics.
+    
 
 Use clear headings, bullet points, bold emphasis, and a strong conclusion."""
     )
