@@ -2,15 +2,16 @@ import os
 import uuid
 import streamlit as st
 from dotenv import load_dotenv
-from langgraph.types import Command
-from graph import build_workflow
+
+
 
 load_dotenv()
 
 # Bridge Streamlit Cloud Secrets into os.environ for graph.py
 for key, value in st.secrets.items():
     os.environ[key] = str(value)
-
+from graph import build_workflow
+from langgraph.types import Command
 st.set_page_config(page_title="VidScribe AI", page_icon="✍️", layout="wide")
 st.title("✍️ VidScribe AI — YouTube-to-Blog Content Engine")
 st.caption("Stateful Multi-Agent LangGraph Pipeline with MySQL Persistence & Human-in-the-Loop Review")
