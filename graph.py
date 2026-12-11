@@ -58,7 +58,8 @@ def get_llm():
 
 # --- 4. Graph Nodes ---
 def fetch_youtube_metadata(video_id: str) -> str:
-    """Uses Supadata API (if configured) or YouTube's unblocked oEmbed API on cloud IPs."""
+    """3-step cloud fallback: Supadata -> YouTube oEmbed -> Noembed public proxy."""
+    # 1. Optional Supadata API (fetches full spoken transcript even on cloud servers)
     supadata_key = os.getenv("SUPADATA_API_KEY")
     if supadata_key:
         try:
@@ -70,15 +71,24 @@ def fetch_youtube_metadata(video_id: str) -> str:
         except Exception:
             pass
 
-    try:
-        oembed_url = "https://" + f"https://youtube.com{video_id}&format=json"
-        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
-        data = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
-        title = data.get("title", "")
-        author = data.get("author_name", "")
-        return f"Video Title: {title}\nChannel: {author}" if title else ""
-    except Exception:
-        return ""
+    # 2. Try YouTube oEmbed and Noembed (works even when embedding is disabled on music/movie clips)
+    endpoints = [
+        "https://" + f"https://youtube.com{video_id}&format=json",
+        "https://" + f"https://noembed.com{video_id}"
+    ]
+    for endpoint in endpoints:
+        try:
+            req = urllib.request.Request(endpoint, headers={"User-Agent": "Mozilla/5.0"})
+            data = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
+            title = data.get("title", "")
+            author = data.get("author_name", "")
+            if title:
+                return f"Video Title: {title}\nChannel: {author}"
+        except Exception:
+            continue
+
+    return ""
+
 
 
 
