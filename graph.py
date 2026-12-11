@@ -7,7 +7,8 @@ import re
 import urllib.request
 from urllib.parse import urlparse, unquote
 import json
-
+from dotenv import load_dotenv
+load_dotenv(override=True)
 from typing import TypedDict, List, Optional, Literal
 from pydantic import BaseModel, Field
 from youtube_transcript_api import YouTubeTranscriptApi
@@ -57,20 +58,31 @@ def get_llm():
 
 # --- 4. Graph Nodes ---
 def fetch_youtube_metadata(video_id: str) -> str:
-    """Fallback when cloud IP is blocked or video has no spoken audio."""
-    url = f"https://www.youtube.com/watch?v={video_id}"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    html = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="ignore")
+    """Uses Supadata API (if configured) or YouTube's unblocked oEmbed API on cloud IPs."""
+    # 1. Optional Supadata API (fetches full spoken transcript even on cloud servers)
+    supadata_key = os.getenv("SUPADATA_API_KEY")
+    if supadata_key:
+        try:
+            api_url = f"https://supadata.ai{video_id}&text=true"
+            req = urllib.request.Request(api_url, headers={"x-api-key": supadata_key})
+            res = json.loads(urllib.request.urlopen(req, timeout=15).read().decode("utf-8"))
+            if res.get("content"):
+                return res["content"]
+        except Exception:
+            pass
 
-    match = re.search(r"var ytInitialPlayerResponse\s*=\s*(\{.+?\});", html)
-    if not match:
+    # 2. Unblocked YouTube oEmbed API (works on all cloud servers with zero API keys)
+    try:
+        oembed_url = f"https://youtube.com{video_id}&format=json"
+        req = urllib.request.Request(oembed_url, headers={"User-Agent": "Mozilla/5.0"})
+        data = json.loads(urllib.request.urlopen(req, timeout=10).read().decode("utf-8"))
+        title = data.get("title", "")
+        author = data.get("author_name", "")
+        return f"Video Title: {title}\nChannel: {author}" if title else ""
+    except Exception:
         return ""
 
-    data = json.loads(match.group(1))
-    details = data.get("videoDetails", {})
-    title = details.get("title", "")
-    description = details.get("shortDescription", "")
-    return f"Title: {title}\n\nDescription:\n{description}" if (title or description) else ""
+
 
 def fetch_transcript(state: BlogState) -> dict:
     # 1. If user pasted transcript/notes directly, use that immediately
