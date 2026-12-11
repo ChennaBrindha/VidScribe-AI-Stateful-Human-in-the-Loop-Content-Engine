@@ -4,10 +4,13 @@
 
 import os
 import re
+from urllib.parse import urlparse, unquote
+
 from typing import TypedDict, List, Optional, Literal
 from pydantic import BaseModel, Field
 from youtube_transcript_api import YouTubeTranscriptApi
 from langchain_groq import ChatGroq
+
 from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import StateGraph, START, END
 from langgraph.types import interrupt
@@ -181,26 +184,18 @@ def route_after_human(state: BlogState) -> Literal["write_draft", "__end__"]:
 
 # --- 5. Compile Graph with MySQL Checkpointer ---
 def get_mysql_connection():
-    uri = os.getenv("MYSQL_URI")
+    uri = os.getenv("mysql+pymysql://prHbgELAL1LvGY6.root:uSwR4ELCrttMH1HA@https://tidbcloud.com")
     if not uri:
         raise ValueError("MYSQL_URI environment variable is missing.")
-    # Expected format: mysql+pymysql://user:password@host:port/dbname
-    clean_uri = uri.replace("mysql+pymysql://", "")
-    auth, rest = clean_uri.split("@")
-    user, password = auth.split(":")
-    host_port, db = rest.split("/")
-    if ":" in host_port:
-        host, port = host_port.split(":")
-        port = int(port)
-    else:
-        host, port = host_port, 3306
 
+    parsed = urlparse(uri)
     return pymysql.connect(
-        host=host,
-        port=port,
-        user=user,
-        password=password,
-        database=db,
+        host=parsed.hostname,
+        port=parsed.port or 4000,
+        user=unquote(parsed.username),
+        password=unquote(parsed.password),
+        database=parsed.path.lstrip("/") or "test",
+        ssl={"ssl": True},
         autocommit=True
     )
 
