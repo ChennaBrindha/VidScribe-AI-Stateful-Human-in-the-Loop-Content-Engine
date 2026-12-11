@@ -4,11 +4,14 @@
 
 import os
 import re
+import urllib.request
 from urllib.parse import urlparse, unquote
+import json
 
 from typing import TypedDict, List, Optional, Literal
 from pydantic import BaseModel, Field
 from youtube_transcript_api import YouTubeTranscriptApi
+from youtube_transcript_api._errors import RequestBlocked, IpBlocked, TranscriptsDisabled, NoTranscriptFound
 from langchain_groq import ChatGroq
 
 from langchain_core.prompts import ChatPromptTemplate
@@ -48,29 +51,66 @@ def get_llm():
     # Using active Groq production model
     return ChatGroq(
         model="openai/gpt-oss-120b",
-        temperature=0.3,
+        temperature=0,
         api_key=os.getenv("GROQ_API_KEY")
     )
 
 # --- 4. Graph Nodes ---
+def fetch_youtube_metadata(video_id: str) -> str:
+    """Fallback when cloud IP is blocked or video has no spoken audio."""
+    url = f"https://www.youtube.com/watch?v={video_id}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    html = urllib.request.urlopen(req, timeout=10).read().decode("utf-8", errors="ignore")
+
+    match = re.search(r"var ytInitialPlayerResponse\s*=\s*(\{.+?\});", html)
+    if not match:
+        return ""
+
+    data = json.loads(match.group(1))
+    details = data.get("videoDetails", {})
+    title = details.get("title", "")
+    description = details.get("shortDescription", "")
+    return f"Title: {title}\n\nDescription:\n{description}" if (title or description) else ""
+
 def fetch_transcript(state: BlogState) -> dict:
+    # 1. If user pasted transcript/notes directly, use that immediately
+    if state.get("transcript") and state["transcript"].strip():
+        text = state["transcript"].strip()
+        return {
+            "transcript": text,
+            "token_estimate": len(text) // 4,
+            "revision_count": 0,
+            "critique_feedback": "",
+            "human_feedback": ""
+        }
+
     url = state["youtube_url"]
     match = re.search(r"(?:v=|\/)([0-9A-Za-z_-]{11}).*", url)
     if not match:
         raise ValueError("Invalid YouTube URL provided.")
     video_id = match.group(1)
 
-    transcript_list = YouTubeTranscriptApi.get_transcript(video_id)
-    full_text = " ".join([item["text"] for item in transcript_list])
-    token_est = len(full_text) // 4
+    # 2. Try direct caption fetch (works on local PCs), fallback to metadata on cloud IPs
+    try:
+        ytt_api = YouTubeTranscriptApi()
+        transcript_list = ytt_api.fetch(video_id).to_raw_data()
+        full_text = " ".join(item["text"] for item in transcript_list)
+    except Exception:
+        full_text = fetch_youtube_metadata(video_id)
+        if not full_text:
+            raise ValueError(
+                "YouTube blocked this cloud server's IP. Paste the transcript in the box below!"
+            )
 
     return {
         "transcript": full_text,
-        "token_estimate": token_est,
+        "token_estimate": len(full_text) // 4,
         "revision_count": 0,
         "critique_feedback": "",
         "human_feedback": ""
     }
+
+
 
 def route_by_length(state: BlogState) -> Literal["direct_pass", "map_reduce"]:
     return "map_reduce" if state["token_estimate"] > 6000 else "direct_pass"
@@ -184,7 +224,7 @@ def route_after_human(state: BlogState) -> Literal["write_draft", "__end__"]:
 
 # --- 5. Compile Graph with MySQL Checkpointer ---
 def get_mysql_connection():
-    uri = os.getenv("mysql+pymysql://prHbgELAL1LvGY6.root:uSwR4ELCrttMH1HA@https://tidbcloud.com")
+    uri = os.getenv("MYSQL_URI")
     if not uri:
         raise ValueError("MYSQL_URI environment variable is missing.")
 
@@ -223,3 +263,9 @@ def build_workflow():
     builder.add_conditional_edges("human_review", route_after_human)
 
     return builder.compile(checkpointer=checkpointer)
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv(override=True)
+    
+    workflow = build_workflow()
+    print("✅ Graph compiled and connected to MySQL successfully!")

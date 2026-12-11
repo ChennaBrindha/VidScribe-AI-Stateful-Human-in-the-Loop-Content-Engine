@@ -2,15 +2,22 @@ import os
 import uuid
 import streamlit as st
 from dotenv import load_dotenv
+from pathlib import Path
 
-
-
-load_dotenv()
+env_path = Path(__file__).parent / ".env"
+load_dotenv(dotenv_path=env_path,override=True)
 
 # Bridge Streamlit Cloud Secrets into os.environ for graph.py
-for key, value in st.secrets.items():
-    os.environ[key] = str(value)
+try:
+    for key, value in st.secrets.items():
+        if isinstance(value, str):
+            os.environ[key] = value
+except Exception:
+    pass
+
+
 from graph import build_workflow
+
 from langgraph.types import Command
 st.set_page_config(page_title="VidScribe AI", page_icon="✍️", layout="wide")
 st.title("✍️ VidScribe AI — YouTube-to-Blog Content Engine")
