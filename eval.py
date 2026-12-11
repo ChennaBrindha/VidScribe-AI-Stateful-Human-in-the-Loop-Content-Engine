@@ -1,4 +1,6 @@
 import os
+import time
+       
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from langchain_groq import ChatGroq
@@ -41,6 +43,8 @@ def evaluate_thread(thread_id: str):
 
     print(f"\n=== Evaluation Report for Thread: {thread_id} ===")
     for idx, draft_text in enumerate(unique_drafts, 1):
+        if idx > 1:
+            time.sleep(10)  # Avoid Groq 8,000 TPM rate limit between drafts
         res: JudgeScore = (prompt | judge_llm).invoke({"draft": draft_text})
         avg = round((res.seo_alignment + res.readability_structure + res.factual_depth) / 3, 2)
         print(f"\nVersion {idx} | Overall: {avg}/10 (SEO: {res.seo_alignment}, Structure: {res.readability_structure}, Depth: {res.factual_depth})")
