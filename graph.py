@@ -63,7 +63,7 @@ def fetch_youtube_metadata(video_id: str) -> str:
     supadata_key = os.getenv("SUPADATA_API_KEY")
     if supadata_key:
         try:
-            api_url = "https://" + f"api.supadata.ai/v1/youtube/transcript?videoId={video_id}&text=true"
+            api_url = f"https://supadata.ai{video_id}&text=true"
             req = urllib.request.Request(api_url, headers={"x-api-key": supadata_key})
             res = json.loads(urllib.request.urlopen(req, timeout=15).read().decode("utf-8"))
             if res.get("content"):
@@ -71,10 +71,10 @@ def fetch_youtube_metadata(video_id: str) -> str:
         except Exception:
             pass
 
-    # 2. Try YouTube oEmbed and Noembed (works even when embedding is disabled on music/movie clips)
+    # 2. Try YouTube oEmbed and Noembed (works even on cloud IPs and music/movie clips)
     endpoints = [
-        "https://" + f"https://youtube.com{video_id}&format=json",
-        "https://" + f"https://noembed.com{video_id}"
+        f"https://youtube.com{video_id}&format=json",
+        f"https://noembed.com{video_id}"
     ]
     for endpoint in endpoints:
         try:
@@ -88,6 +88,7 @@ def fetch_youtube_metadata(video_id: str) -> str:
             continue
 
     return ""
+
 
 
 
