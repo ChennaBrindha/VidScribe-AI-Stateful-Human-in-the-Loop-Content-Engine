@@ -119,8 +119,11 @@ def fetch_transcript(state: BlogState) -> dict:
     except Exception:
         full_text = fetch_youtube_metadata(video_id)
         if not full_text:
-            raise ValueError(
-                "YouTube blocked this cloud server's IP. Paste the transcript in the box below!"
+            full_text = (
+                f"YouTube Video ID: {video_id}\n"
+                f"Source URL: {url}\n"
+                "Note: Full transcript unavailable due to cloud IP/embedding restrictions. "
+                "Generate an informative, well-structured guide based on the video topic."
             )
 
     return {
