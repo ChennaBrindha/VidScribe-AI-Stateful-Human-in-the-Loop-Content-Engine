@@ -29,7 +29,7 @@ class SEOPlan(BaseModel):
     outline: List[str] = Field(description="Logical H2 section headings for the blog post")
 
 class EditorCritique(BaseModel):
-    score: int = Field(description="Quality & SEO score from 1 to 10")
+    score: float = Field(description="Quality & SEO score from 1 to 10")
     passed: bool = Field(description="True if score >= 8 and ready for human review")
     feedback: str = Field(description="Actionable improvements if score < 8")
 
