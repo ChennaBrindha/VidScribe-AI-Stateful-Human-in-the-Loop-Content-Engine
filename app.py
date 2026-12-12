@@ -7,12 +7,16 @@ from graph import build_workflow
 
 load_dotenv(override=True)
 
-for key, value in st.secrets.items():
-    os.environ[key] = str(value)
+try:
+    for key, value in st.secrets.items():
+        os.environ[key] = str(value)
+except Exception:
+    pass
+
 
 st.set_page_config(
     page_title="VidScribe AI | Content Engine",
-    page_icon="✨",
+    #page_icon="",
     layout="wide",
     initial_sidebar_state="expanded"
 )
