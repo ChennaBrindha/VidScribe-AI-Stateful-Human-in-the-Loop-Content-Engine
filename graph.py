@@ -119,13 +119,11 @@ def fetch_transcript(state: BlogState) -> dict:
         full_text = " ".join(item["text"] for item in transcript_list)
     except Exception:
         full_text = fetch_youtube_metadata(video_id)
-        if not full_text:
-            full_text = (
-                f"YouTube Video ID: {video_id}\n"
-                f"Source URL: {url}\n"
-                "Note: Full transcript unavailable due to cloud IP/embedding restrictions. "
-                "Generate an informative, well-structured guide based on the video topic."
-            )
+        if not full_text or not full_text.strip():
+            raise ValueError(
+            "YouTube blocked transcript access from this cloud server IP (or the video has no captions). "
+            "Please paste the video's transcript or topic notes in the 'Optional: Paste Transcript or Notes manually' box above!"
+        )
 
     return {
         "transcript": full_text,
@@ -164,7 +162,7 @@ def map_reduce_summary(state: BlogState) -> dict:
 def generate_seo_plan(state: BlogState) -> dict:
     llm = get_llm().with_structured_output(SEOPlan)
     prompt = ChatPromptTemplate.from_template(
-        "Analyze this video brief and generate an SEO blog strategy:\n\n{context}"
+        """You are an SEO strategist. Always return a valid SEOPlan object—never ask follow-up questions.Analyze this video brief and generate a complete SEO blog strategy:{context}"""
     )
     plan: SEOPlan = (prompt | llm).invoke({"context": state["condensed_context"]})
     return {"seo_plan": plan.model_dump()}
